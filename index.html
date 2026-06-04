@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>사다리 게임(Ladder Game)</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:           #0A0A0A;
+  --surface:      #161616;
+  --surface2:     #222222;
+  --border:       #363636;
+  --text:         #EFEFEF;
+  --text-muted:   #A0A0A0;
+  --text-dim:     #686868;
+  --accent:       #FF3B5C;
+  --accent-dim:   rgba(255,59,92,0.15);
+  --white:        #FFFFFF;
+}
+
+/* ─── Layout ─────────────────────────────────── */
+html, body {
+  min-height: 100%;
+  background: var(--bg);
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--text);
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 16px 40px;
+}
+
+#app {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* PC & Tablet: card style */
+@media (min-width: 768px) {
+  body {
+    padding: 40px 24px 60px;
+    justify-content: flex-start;
+  }
+  #app {
+    max-width: 520px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 24px;
+    overflow: hidden;
+  }
+  .screen {
+    padding: 40px 40px 36px !important;
+    min-height: auto !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  body { padding: 60px 32px 80px; }
+  #app { max-width: 540px; }
+}
+
+/* ─── Screen system ───────────────────────────── */
+.screen {
+  display: none;
+  flex-direction: column;
+  flex: 1;
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+  padding: 48px 0 40px;
+  min-height: 100svh;
+}
+.screen.active  { display: flex; opacity: 1; transform: translateY(0); }
+.screen.exit    { opacity: 0; transform: translateY(-16px); }
+
+/* ─── Typography ──────────────────────────────── */
+.title {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.8px;
+  line-height: 1.15;
+}
+.subtitle {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-top: 8px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+@media (min-width: 768px) {
+  .title { font-size: 26px; }
+  .subtitle { font-size: 13px; }
+}
+
+/* ─── Buttons ─────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 14px 24px;
+  border-radius: 100px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  border: none;
+  outline: none;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+.btn svg { width: 17px; height: 17px; flex-shrink: 0; }
+.btn-primary  { background: var(--text); color: var(--bg); }
+.btn-primary:hover  { background: var(--white); transform: translateY(-1px); }
+.btn-primary:active { transform: translateY(0); }
+.btn-ghost {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1.5px solid var(--border);
+}
+.btn-ghost:hover  { border-color: #555; color: var(--text); }
+.btn-accent { background: var(--accent); color: var(--white); }
+.btn-accent:hover  { background: #e03050; transform: translateY(-1px); }
+.btn-full   { width: 100%; }
+.btn-icon {
+  background: var(--surface2);
+  color: var(--text-muted);
+  border: 1.5px solid var(--border);
+  padding: 11px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+.btn-icon:hover { color: var(--text); border-color: #555; }
+
+/* ─── Stepper ─────────────────────────────────── */
+.stepper {
+  display: flex;
+  align-items: center;
+  background: var(--surface2);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+  width: 200px;
+}
+.stepper-btn {
+  width: 54px; height: 54px;
+  background: none; border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s; flex-shrink: 0;
+}
+.stepper-btn:hover  { color: var(--text); background: var(--border); }
+.stepper-btn svg    { width: 20px; height: 20px; }
+.stepper-value {
+  flex: 1; text-align: center;
+  font-size: 30px; font-weight: 700;
+  color: var(--accent); letter-spacing: -1px;
+}
+
+/* ─── Inputs ──────────────────────────────────── */
+.input-underline {
+  background: none; border: none;
+  border-bottom: 1.5px solid var(--border);
+  padding: 9px 4px;
+  font-family: inherit; font-size: 13px; font-weight: 500;
+  color: var(--text); width: 100%; outline: none;
+  transition: border-color 0.2s; text-align: center;
+}
+.input-underline:focus     { border-bottom-color: var(--accent); }
+.input-underline::placeholder { color: var(--text-dim); }
+
+/* ─── Section label ───────────────────────────── */
+.section-label {
+  font-size: 14px; font-weight: 700;
+  color: var(--text);
+  display: flex; align-items: center; gap: 7px;
+  margin-bottom: 14px;
+}
+.section-label svg { width: 15px; height: 15px; color: var(--text-muted); }
+
+/* ─── Divider ─────────────────────────────────── */
+.divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+/* ═══════════════════════════════════════
+   SCREEN 1
+═══════════════════════════════════════ */
+#screen1 { justify-content: space-between; gap: 0; }
+.s1-top  { display: flex; flex-direction: column; gap: 44px; }
+.s1-counter {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 14px;
+}
+.s1-hint { font-size: 12px; color: var(--text-dim); font-weight: 500; }
+#btnStart { margin-top: 24px; }
+
+/* ═══════════════════════════════════════
+   SCREEN 2
+═══════════════════════════════════════ */
+#screen2 { justify-content: space-between; gap: 0; }
+.s2-content { flex: 1; display: flex; flex-direction: column; margin: 24px 0; }
+.input-row {
+  display: flex; gap: 6px;
+  overflow-x: auto; padding-bottom: 4px;
+  scrollbar-width: none; width: 100%;
+}
+.input-row::-webkit-scrollbar { display: none; }
+.input-cell { flex: 1 1 0; min-width: 50px; max-width: 96px; }
+.s2-actions { display: flex; gap: 10px; }
+.s2-actions .btn-ghost   { flex: 1; }
+.s2-actions .btn-primary { flex: 2; }
+
+/* ═══════════════════════════════════════
+   SCREEN 3
+═══════════════════════════════════════ */
+#screen3 { gap: 0; }
+.s3-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
+.s3-hint   { font-size: 12px; color: var(--text-muted); margin-top: 5px; }
+
+.ladder-names-row { display: flex; margin-bottom: 6px; }
+.ladder-name-item {
+  flex: 1; text-align: center; font-size: 12px; font-weight: 600;
+  color: var(--text-muted); cursor: pointer; padding: 6px 2px;
+  border-radius: 8px; transition: all 0.2s;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border: 1.5px solid transparent;
+}
+.ladder-name-item:hover   { color: var(--text); background: var(--surface2); }
+.ladder-name-item.revealed {
+  color: var(--accent); border-color: var(--accent); background: var(--accent-dim);
+}
+.ladder-prizes-row { display: flex; margin-top: 6px; margin-bottom: 20px; }
+.ladder-prize-item {
+  flex: 1; text-align: center; font-size: 11px; font-weight: 500;
+  color: var(--text-dim); padding: 5px 2px; border-radius: 8px;
+  transition: all 0.2s; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; cursor: pointer;
+}
+.ladder-prize-item:hover   { color: var(--text-muted); background: var(--surface2); }
+.ladder-prize-item.revealed { color: var(--accent); font-weight: 700; }
+
+.ladder-container { flex: 1; overflow: hidden; min-height: 200px; }
+#ladderSvg { width: 100%; display: block; }
+
+.ladder-line  { stroke: #484848; stroke-width: 2; stroke-linecap: round; }
+.ladder-rung  { stroke: #585858; stroke-width: 2; stroke-linecap: round; }
+.path-trail   { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.9; }
+.path-dot     { fill: var(--accent); filter: drop-shadow(0 0 5px rgba(255,59,92,0.8)); }
+
+.s3-bottom     { margin-top: auto; padding-top: 18px; }
+.s3-bottom-row { display: flex; gap: 10px; }
+.s3-bottom-row .btn-ghost  { flex: 1; }
+.s3-bottom-row .btn-accent { flex: 2; }
+
+/* ═══════════════════════════════════════
+   SCREEN 4
+═══════════════════════════════════════ */
+#screen4 { gap: 0; }
+.s4-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 24px; }
+.results-list {
+  display: flex; flex-direction: column; gap: 8px;
+  flex: 1; overflow-y: auto; margin-bottom: 4px;
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+}
+.result-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 15px 18px; background: var(--surface2);
+  border: 1.5px solid var(--border); border-radius: 14px;
+  transition: all 0.32s ease; opacity: 0; transform: translateY(8px);
+}
+.result-item.show { opacity: 1; transform: translateY(0); }
+.result-name  { font-size: 15px; font-weight: 600; color: var(--text); }
+.result-arrow { display: flex; align-items: center; color: var(--text-dim); }
+.result-arrow svg { width: 15px; height: 15px; }
+.result-prize { font-size: 15px; font-weight: 700; color: var(--accent); }
+
+.s4-actions { display: flex; gap: 10px; }
+.s4-actions .btn-ghost   { flex: 1; }
+.s4-actions .btn-primary { flex: 2; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─── Footer ──────────────────────────────────── */
+#footer {
+  width: 100%;
+  max-width: 480px;
+  margin-top: 24px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.6;
+  padding: 0 8px;
+}
+#footer a, #footer span { text-decoration: none; color: inherit; }
+@media (min-width: 768px) {
+  #footer {
+    max-width: 520px;
+    margin-top: 16px;
+    color: var(--text-dim);
+  }
+}
+@media (min-width: 1024px) { #footer { max-width: 540px; } }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ════════ SCREEN 1: 인원 선택 ════════ -->
+  <div id="screen1" class="screen active">
+    <div class="s1-top">
+      <div style="display:flex;align-items:flex-start;gap:10px;">
+        <span style="display:flex;align-items:center;justify-content:center;width:40px;height:40px;background:var(--accent-dim);border-radius:12px;flex-shrink:0;margin-top:2px;">
+          <i data-lucide="shuffle" style="width:20px;height:20px;color:var(--accent);"></i>
+        </span>
+        <div>
+          <div class="title">사다리 게임</div>
+          <div class="subtitle">함께 할 인원 수를 선택하세요</div>
+        </div>
+      </div>
+      <div class="s1-counter">
+        <div class="stepper">
+          <button class="stepper-btn" id="btnMinus"><i data-lucide="minus"></i></button>
+          <div class="stepper-value" id="playerCount">5</div>
+          <button class="stepper-btn" id="btnPlus"><i data-lucide="plus"></i></button>
+        </div>
+        <div class="s1-hint">2 ~ 24명</div>
+      </div>
+    </div>
+    <!-- enjoy.png: 즐거워봐 캘리 이미지를 같은 폴더에 넣어주세요 -->
+    <div style="text-align:center;margin-top:32px;margin-bottom:16px;">
+      <img src="enjoy.png" alt="즐거워봐"
+           style="display:block;margin:0 auto;max-width:65%;height:auto;filter:invert(1);"
+           onerror="this.style.display='none'">
+    </div>
+    <button class="btn btn-primary btn-full" id="btnStart">
+      <i data-lucide="arrow-right"></i>시작하기
+    </button>
+  </div>
+
+  <!-- ════════ SCREEN 2: 이름/상품 입력 ════════ -->
+  <div id="screen2" class="screen">
+    <div style="display:flex;align-items:flex-start;gap:10px;">
+      <span style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;background:var(--surface2);border-radius:10px;flex-shrink:0;margin-top:2px;">
+        <i data-lucide="pencil-line" style="width:17px;height:17px;color:var(--text-muted);"></i>
+      </span>
+      <div>
+        <div class="title" style="font-size:24px;">이름 &amp; 상품</div>
+        <div class="subtitle">이름과 당첨 항목을 입력하세요</div>
+      </div>
+    </div>
+
+    <div class="s2-content">
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+          <div class="section-label" style="margin-bottom:0;">
+            <i data-lucide="user"></i>플레이어
+          </div>
+          <button id="btnShuffle" title="이름 순서 섞기" style="display:flex;align-items:center;gap:5px;background:var(--surface2);border:1.5px solid var(--border);border-radius:20px;padding:5px 12px;color:var(--text-muted);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.18s;">
+            <i data-lucide="shuffle" style="width:13px;height:13px;"></i>섞기
+          </button>
+        </div>
+        <div class="input-row" id="nameInputRow"></div>
+      </div>
+      <div style="margin-top:20px;"></div>
+      <div>
+        <div class="section-label">
+          <i data-lucide="gift"></i>상품
+        </div>
+        <div class="input-row" id="prizeInputRow"></div>
+      </div>
+    </div>
+
+    <div class="s2-actions">
+      <button class="btn btn-ghost" id="btnBack2">
+        <i data-lucide="chevron-left"></i>돌아가기
+      </button>
+      <button class="btn btn-primary" id="btnStartLadder">
+        <i data-lucide="play"></i>사다리 시작
+      </button>
+    </div>
+  </div>
+
+  <!-- ════════ SCREEN 3: 사다리 게임판 ════════ -->
+  <div id="screen3" class="screen">
+    <div class="s3-header">
+      <div style="display:flex;align-items:flex-start;gap:10px;">
+        <span style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;background:var(--accent-dim);border-radius:10px;flex-shrink:0;margin-top:2px;">
+          <i data-lucide="git-branch" style="width:16px;height:16px;color:var(--accent);"></i>
+        </span>
+        <div>
+          <div class="title" style="font-size:21px;">사다리 게임(Ladder Game)</div>
+          <div class="s3-hint">이름을 클릭하면 경로를 확인해요</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ladder-names-row" id="ladderNamesRow"></div>
+    <div class="ladder-container">
+      <svg id="ladderSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div class="ladder-prizes-row" id="ladderPrizesRow"></div>
+
+    <div class="s3-bottom">
+      <div class="s3-bottom-row">
+        <button class="btn btn-ghost" id="btnBack3">
+          <i data-lucide="chevron-left"></i>돌아가기
+        </button>
+        <button class="btn btn-accent" id="btnAllResults">
+          <i data-lucide="list"></i>전체 결과 보기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════ SCREEN 4: 전체 결과 ════════ -->
+  <div id="screen4" class="screen">
+    <div class="s4-header">
+      <div style="display:flex;align-items:flex-start;gap:10px;">
+        <span style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;background:var(--surface2);border-radius:10px;flex-shrink:0;margin-top:2px;">
+          <i data-lucide="trophy" style="width:17px;height:17px;color:var(--text-muted);"></i>
+        </span>
+        <div>
+          <div class="title" style="font-size:23px;">전체 결과</div>
+          <div class="subtitle">모든 플레이어의 결과예요</div>
+        </div>
+      </div>
+      <button class="btn btn-icon" id="btnSave" title="결과 저장">
+        <i data-lucide="download"></i>
+      </button>
+    </div>
+
+    <div class="results-list" id="resultsList"></div>
+
+    <!-- 축하 캘리그래피 이미지: congrats.png를 같은 폴더에 넣어주세요 -->
+    <div id="congratsWrap" style="text-align:center;padding:2px 0 8px;opacity:0;transition:opacity 0.9s ease;">
+      <img id="congratsImg" src="congrats.png" alt="축하합니다"
+           style="display:block;margin:0 auto;max-width:65%;height:auto;filter:invert(1);"
+           onerror="this.style.display='none'">
+    </div>
+
+    <div class="s4-actions">
+      <button class="btn btn-ghost" id="btnBack4">
+        <i data-lucide="chevron-left"></i>돌아가기
+      </button>
+      <button class="btn btn-primary" id="btnRestart">
+        <i data-lucide="rotate-ccw"></i>다시하기
+      </button>
+    </div>
+  </div>
+
+</div><!-- /#app -->
+
+<div id="footer">
+  <div>©Produced by You Seungoh. <span style="text-decoration:none;">yso21@naver.com</span></div>
+  <div><a href="https://youtube.com/@pianocanvas" target="_blank" style="color:inherit;text-decoration:none;">youtube.com/@pianocanvas</a> | Healing Cafe Music</div>
+</div>
+
+<script>
+lucide.createIcons();
+
+// ── State ──────────────────────────────────────────────
+const DEFAULT_NAMES = [
+  '유승오','최정은','권미나','이재환','최수연',
+  '박지훈','김서연','이민준','정하은','오준혁',
+  '한소희','강태양','윤지아','임현우','서다은',
+  '조민서','배성준','장예린','신동욱','문채원',
+  '홍기범','남지현','백승호','류아린'
+];
+const DEFAULT_PRIZES = ['꽝','천원','2천원','3천원','5천원'];
+const MIN_PLAYERS = 2, MAX_PLAYERS = 24;
+
+let playerCount  = 5;
+let playerNames  = [];
+let playerPrizes = [];
+let ladderData   = null;
+let revealedPaths = {};
+let animating    = false;
+
+// ── Screen transitions ─────────────────────────────────
+function showScreen(id) {
+  const cur  = document.querySelector('.screen.active');
+  const next = document.getElementById(id);
+  if (cur) {
+    cur.classList.add('exit');
+    setTimeout(() => { cur.classList.remove('active','exit'); cur.style.display = 'none'; }, 260);
+  }
+  setTimeout(() => {
+    next.style.display = 'flex';
+    requestAnimationFrame(() => requestAnimationFrame(() => next.classList.add('active')));
+  }, cur ? 130 : 0);
+}
+
+// ── Screen 1 ────────────────────────────────────────────
+document.getElementById('btnMinus').addEventListener('click', () => {
+  if (playerCount > MIN_PLAYERS) { playerCount--; document.getElementById('playerCount').textContent = playerCount; }
+});
+document.getElementById('btnPlus').addEventListener('click', () => {
+  if (playerCount < MAX_PLAYERS) { playerCount++; document.getElementById('playerCount').textContent = playerCount; }
+});
+document.getElementById('btnStart').addEventListener('click', () => {
+  buildInputScreen(playerCount);
+  showScreen('screen2');
+});
+
+// ── Screen 2 ────────────────────────────────────────────
+function buildInputScreen(count) {
+  const nameRow  = document.getElementById('nameInputRow');
+  const prizeRow = document.getElementById('prizeInputRow');
+  nameRow.innerHTML = prizeRow.innerHTML = '';
+
+  for (let i = 0; i < count; i++) {
+    const mkCell = (ph) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'input-cell';
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.className = 'input-underline';
+      inp.placeholder = ph; inp.maxLength = 8;
+      wrap.appendChild(inp);
+      return wrap;
+    };
+    nameRow.appendChild(mkCell(DEFAULT_NAMES[i] ?? `이름${i+1}`));
+    prizeRow.appendChild(mkCell(DEFAULT_PRIZES[i] ?? `상품${i+1}`));
+  }
+  lucide.createIcons();
+}
+
+document.getElementById('btnBack2').addEventListener('click', () => showScreen('screen1'));
+
+// ── 섞기 버튼 ─────────────────────────────────────────────
+document.getElementById('btnShuffle').addEventListener('click', () => {
+  const inputs = Array.from(document.getElementById('nameInputRow').querySelectorAll('input'));
+  // 현재 값(입력값 or placeholder)을 수집
+  const values = inputs.map(inp => inp.value.trim() || inp.placeholder);
+  // Fisher-Yates 셔플
+  for (let i = values.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [values[i], values[j]] = [values[j], values[i]];
+  }
+  // 섞인 이름을 value로 설정
+  inputs.forEach((inp, i) => { inp.value = values[i]; });
+  // 버튼 피드백 애니메이션
+  const btn = document.getElementById('btnShuffle');
+  btn.style.color = 'var(--accent)';
+  btn.style.borderColor = 'var(--accent)';
+  setTimeout(() => { btn.style.color = ''; btn.style.borderColor = ''; }, 500);
+});
+
+document.getElementById('btnStartLadder').addEventListener('click', () => {
+  const nameInputs  = document.getElementById('nameInputRow').querySelectorAll('input');
+  const prizeInputs = document.getElementById('prizeInputRow').querySelectorAll('input');
+  playerNames = []; playerPrizes = [];
+  playerCount = nameInputs.length;
+  for (let i = 0; i < playerCount; i++) {
+    playerNames.push(nameInputs[i].value.trim()   || nameInputs[i].placeholder);
+    playerPrizes.push(prizeInputs[i].value.trim() || prizeInputs[i].placeholder);
+  }
+  buildLadder();
+  showScreen('screen3');
+  // SVG가 실제로 화면에 표시된 뒤 너비를 측정해야 경로 좌표가 정확합니다
+  setTimeout(() => renderLadderScreen(), 220);
+});
+
+// ── Ladder generation ────────────────────────────────────
+function buildLadder() {
+  const cols = playerCount;
+  // 인원이 많을수록 row 수를 줄여 사다리 길이 조절
+  const maxRows = cols <= 5 ? 18 : cols <= 8 ? 16 : cols <= 12 ? 14 : cols <= 16 ? 12 : 10;
+  const rows = Math.min(maxRows, Math.max(8, cols * 2 + Math.floor(Math.random() * 3)));
+  const rungs = [];
+
+  for (let col = 0; col < cols - 1; col++) {
+    const used = new Set();
+    let placed = 0;
+
+    // 최소 2개 보장: 랜덤 위치에 먼저 강제 배치
+    for (let attempt = 0; attempt < rows * 3 && placed < 2; attempt++) {
+      const row = 1 + Math.floor(Math.random() * (rows - 2));
+      if (!used.has(row)) {
+        const conflict = rungs.some(r => r.row === row && (r.col === col-1 || r.col === col+1));
+        if (!conflict) {
+          rungs.push({ col, row });
+          used.add(row-1); used.add(row); used.add(row+1);
+          placed++;
+        }
+      }
+    }
+
+    // 추가 랜덤 배치
+    for (let row = 1; row < rows - 1; row++) {
+      if (Math.random() < 0.35 && !used.has(row)) {
+        const conflict = rungs.some(r => r.row === row && (r.col === col-1 || r.col === col+1));
+        if (!conflict) {
+          rungs.push({ col, row });
+          used.add(row-1); used.add(row); used.add(row+1);
+        }
+      }
+    }
+  }
+
+  const mapping = [];
+  for (let s = 0; s < cols; s++) {
+    let pos = s;
+    for (let row = 0; row < rows; row++) {
+      if (rungs.some(r => r.row === row && r.col === pos))     { pos++; continue; }
+      if (rungs.some(r => r.row === row && r.col === pos - 1)) { pos--; }
+    }
+    mapping.push(pos);
+  }
+  ladderData = { cols, rows, rungs, mapping };
+}
+
+// ── SVG ──────────────────────────────────────────────────
+const PAD_X = 22, PAD_Y = 4;
+let ROW_H = 30; // 인원 수에 따라 동적으로 조절
+let svgW = 400; // 렌더 시점에 고정 — 클릭 시 재사용
+
+function colX(col) {
+  return PAD_X + col * ((svgW - PAD_X * 2) / (ladderData.cols - 1));
+}
+function rowY(row) { return PAD_Y + row * ROW_H; }
+
+function renderLadderScreen() {
+  revealedPaths = {}; animating = false;
+  const { cols, rows, rungs } = ladderData;
+  const svg = document.getElementById('ladderSvg');
+
+  // 레이아웃 완료 후 정확한 너비 캡처
+  svgW = svg.getBoundingClientRect().width || svg.clientWidth || 400;
+  // 인원 수에 따라 row 간격 조절 (화면이 너무 길어지지 않도록)
+  ROW_H = cols <= 5 ? 30 : cols <= 8 ? 26 : cols <= 12 ? 22 : cols <= 16 ? 18 : 15;
+
+  const h = rowY(rows - 1) + PAD_Y;
+  svg.setAttribute('height', h);
+  svg.setAttribute('viewBox', `0 0 ${svgW} ${h}`);
+  svg.innerHTML = '';
+
+  const namesRow  = document.getElementById('ladderNamesRow');
+  const prizesRow = document.getElementById('ladderPrizesRow');
+  namesRow.innerHTML = prizesRow.innerHTML = '';
+
+  // 인원 수에 따라 이름/상품 폰트 크기 자동 조절
+  const nameFontSize  = cols <= 6 ? 13 : cols <= 9 ? 11 : cols <= 12 ? 10 : cols <= 16 ? 9 : 8;
+  const prizeFontSize = cols <= 6 ? 12 : cols <= 9 ? 10 : cols <= 12 ?  9 : cols <= 16 ? 8 : 7;
+
+  for (let i = 0; i < cols; i++) {
+    const ne = document.createElement('div');
+    ne.className = 'ladder-name-item';
+    ne.textContent = playerNames[i];
+    ne.style.fontSize = nameFontSize + 'px';
+    ne.addEventListener('click', () => onClickName(i));
+    namesRow.appendChild(ne);
+
+    const pe = document.createElement('div');
+    pe.className = 'ladder-prize-item';
+    pe.textContent = playerPrizes[i];
+    pe.style.fontSize = prizeFontSize + 'px';
+    pe.addEventListener('click', () => {
+      const pi = ladderData.mapping.indexOf(i);
+      if (pi !== -1) onClickName(pi);
+    });
+    prizesRow.appendChild(pe);
+  }
+
+  for (let col = 0; col < cols; col++) {
+    const l = document.createElementNS('http://www.w3.org/2000/svg','line');
+    l.setAttribute('x1', colX(col)); l.setAttribute('y1', rowY(0));
+    l.setAttribute('x2', colX(col)); l.setAttribute('y2', rowY(rows-1));
+    l.setAttribute('class','ladder-line'); svg.appendChild(l);
+  }
+  for (const r of rungs) {
+    const l = document.createElementNS('http://www.w3.org/2000/svg','line');
+    l.setAttribute('x1', colX(r.col));   l.setAttribute('y1', rowY(r.row));
+    l.setAttribute('x2', colX(r.col+1)); l.setAttribute('y2', rowY(r.row));
+    l.setAttribute('class','ladder-rung'); svg.appendChild(l);
+  }
+}
+
+// ── Path animation ───────────────────────────────────────
+function computePath(idx) {
+  const { rows, rungs } = ladderData;
+  let pos = idx;
+  const steps = [{ pos, type:'start' }];
+  for (let row = 0; row < rows; row++) {
+    if (rungs.some(r => r.row===row && r.col===pos))       { steps.push({pos,row,type:'right',newPos:pos+1}); pos++; }
+    else if (rungs.some(r => r.row===row && r.col===pos-1)){ steps.push({pos,row,type:'left', newPos:pos-1}); pos--; }
+  }
+  steps.push({ pos, type:'end' });
+  return { steps, prizeIdx: pos };
+}
+
+function onClickName(idx) {
+  if (animating || revealedPaths[idx]) return;
+  animating = true;
+  const { steps, prizeIdx } = computePath(idx);
+  revealedPaths[idx] = { prizeIdx };
+  document.getElementById('ladderNamesRow').querySelectorAll('.ladder-name-item')[idx].classList.add('revealed');
+  const svg = document.getElementById('ladderSvg');
+  animatePath(svg, buildPoints(steps), () => {
+    document.getElementById('ladderPrizesRow').querySelectorAll('.ladder-prize-item')[prizeIdx].classList.add('revealed');
+    animating = false;
+  });
+}
+
+function buildPoints(steps) {
+  const { rows } = ladderData;
+  const pts = []; let pos = steps[0].pos;
+  pts.push({ x: colX(pos), y: rowY(0) });
+  for (let i = 1; i < steps.length; i++) {
+    const s = steps[i];
+    if (s.type==='right'||s.type==='left') {
+      pts.push({ x:colX(pos), y:rowY(s.row) });
+      pos = s.newPos;
+      pts.push({ x:colX(pos), y:rowY(s.row) });
+    } else if (s.type==='end') {
+      pts.push({ x:colX(pos), y:rowY(rows-1) });
+    }
+  }
+  return pts;
+}
+
+function animatePath(svg, pts, onDone) {
+  const d = pts.map((p,i)=>(i===0?`M${p.x},${p.y}`:`L${p.x},${p.y}`)).join(' ');
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d',d); path.setAttribute('class','path-trail');
+  svg.appendChild(path);
+  const len = path.getTotalLength();
+  const dur = Math.max(0.7, len/380);
+  path.style.strokeDasharray = len;
+  path.style.strokeDashoffset = len;
+  path.style.transition = `stroke-dashoffset ${dur}s cubic-bezier(0.4,0,0.2,1)`;
+
+  const dot = document.createElementNS('http://www.w3.org/2000/svg','circle');
+  dot.setAttribute('r','5'); dot.setAttribute('class','path-dot');
+  dot.setAttribute('cx',pts[0].x); dot.setAttribute('cy',pts[0].y);
+  svg.appendChild(dot);
+
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ path.style.strokeDashoffset='0'; }));
+
+  const duration = dur*1000, t0 = performance.now();
+  function moveDot(now) {
+    const t = Math.min((now-t0)/duration, 1);
+    const e = t<0.5 ? 2*t*t : -1+(4-2*t)*t;
+    const p = path.getPointAtLength(e*len);
+    dot.setAttribute('cx',p.x); dot.setAttribute('cy',p.y);
+    if (t<1) requestAnimationFrame(moveDot);
+    else { dot.setAttribute('cx',pts[pts.length-1].x); dot.setAttribute('cy',pts[pts.length-1].y); if(onDone)onDone(); }
+  }
+  requestAnimationFrame(moveDot);
+}
+
+// ── Screen 3 buttons ────────────────────────────────────
+document.getElementById('btnBack3').addEventListener('click', () => showScreen('screen2'));
+document.getElementById('btnAllResults').addEventListener('click', () => { buildResultsScreen(); showScreen('screen4'); });
+
+// ── Screen 4 ─────────────────────────────────────────────
+function buildResultsScreen() {
+  const list = document.getElementById('resultsList');
+  list.innerHTML = '';
+  for (let i = 0; i < playerCount; i++) {
+    const pi = ladderData.mapping[i];
+    const item = document.createElement('div');
+    item.className = 'result-item';
+    item.innerHTML = `
+      <span class="result-name">${playerNames[i]}</span>
+      <span class="result-arrow"><i data-lucide="arrow-right"></i></span>
+      <span class="result-prize">${playerPrizes[pi]}</span>`;
+    list.appendChild(item);
+  }
+  lucide.createIcons();
+
+  const wrap = document.getElementById('congratsWrap');
+  const img  = document.getElementById('congratsImg');
+  wrap.style.opacity = '0'; img.style.display = 'block';
+
+  setTimeout(() => {
+    list.querySelectorAll('.result-item').forEach((el,i) => setTimeout(()=>el.classList.add('show'), i*80));
+    setTimeout(()=>{ wrap.style.opacity='1'; }, playerCount*80+600);
+  }, 350);
+}
+
+document.getElementById('btnSave').addEventListener('click', async () => {
+  const btn = document.getElementById('btnSave');
+  btn.disabled = true;
+  btn.innerHTML = '<i data-lucide="loader-circle" style="width:17px;height:17px;animation:spin 1s linear infinite;"></i>';
+  lucide.createIcons();
+
+  try {
+    const scale  = 2;
+    const W      = 540;
+    const ROW_H2 = 56;
+    const PAD    = 36;
+    const titleH = 80;
+    const footerH = 48;
+
+    // congrats 이미지: fetch → base64 변환으로 taint 방지
+    let congratsImg = null;
+    try {
+      const resp = await fetch('congrats.png');
+      if (resp.ok) {
+        const blob = await resp.blob();
+        const b64  = await new Promise(res => {
+          const r = new FileReader();
+          r.onload = () => res(r.result);
+          r.readAsDataURL(blob);
+        });
+        congratsImg = await new Promise(res => {
+          const img = new Image();
+          img.onload  = () => res(img);
+          img.onerror = () => res(null);
+          img.src = b64;
+        });
+      }
+    } catch(_) {}
+
+    const congratsH = congratsImg ? Math.round(congratsImg.naturalHeight / congratsImg.naturalWidth * (W * 0.55)) + 24 : 0;
+    const totalH = titleH + playerCount * ROW_H2 + (playerCount - 1) * 8 + congratsH + footerH + PAD * 2;
+
+    const canvas = document.createElement('canvas');
+    canvas.width  = W * scale;
+    canvas.height = totalH * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+
+    // 배경
+    ctx.fillStyle = '#0A0A0A';
+    ctx.fillRect(0, 0, W, totalH);
+
+    // 제목
+    ctx.fillStyle = '#EFEFEF';
+    ctx.font = `800 22px 'Pretendard', sans-serif`;
+    ctx.fillText('전체 결과', PAD + 4, PAD + 28);
+    ctx.fillStyle = '#A0A0A0';
+    ctx.font = `400 13px 'Pretendard', sans-serif`;
+    ctx.fillText('사다리 게임(Ladder Game)', PAD + 4, PAD + 50);
+
+    // 결과 항목
+    let y = PAD + titleH;
+    for (let i = 0; i < playerCount; i++) {
+      const prizeIdx = ladderData.mapping[i];
+      // 카드 배경
+      ctx.fillStyle = '#1E1E1E';
+      roundRect(ctx, PAD, y, W - PAD * 2, 46, 12);
+      ctx.fill();
+      // 이름
+      ctx.fillStyle = '#EFEFEF';
+      ctx.font = `600 15px 'Pretendard', sans-serif`;
+      ctx.fillText(playerNames[i], PAD + 16, y + 30);
+      // 화살표
+      ctx.fillStyle = '#686868';
+      ctx.font = `400 14px 'Pretendard', sans-serif`;
+      ctx.fillText('→', W / 2 - 8, y + 30);
+      // 상품
+      ctx.fillStyle = '#FF3B5C';
+      ctx.font = `700 15px 'Pretendard', sans-serif`;
+      const prize = playerPrizes[prizeIdx];
+      const pw = ctx.measureText(prize).width;
+      ctx.fillText(prize, W - PAD - 16 - pw, y + 30);
+
+      y += ROW_H2 + 8;
+    }
+
+    // 축하 이미지
+    if (congratsImg) {
+      const imgW = W * 0.55;
+      const imgH = congratsImg.naturalHeight / congratsImg.naturalWidth * imgW;
+      const imgX = (W - imgW) / 2;
+      // invert: 흰 글씨 효과를 위해 globalCompositeOperation 활용
+      ctx.save();
+      ctx.filter = 'invert(1)';
+      ctx.drawImage(congratsImg, imgX, y + 8, imgW, imgH);
+      ctx.restore();
+    }
+
+    // 푸터
+    ctx.fillStyle = '#505050';
+    ctx.font = `400 11px 'Pretendard', sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('©Produced by You Seungoh. yso21@naver.com', W / 2, totalH - 24);
+    ctx.fillText('youtube.com/@pianocanvas | Healing Cafe Music', W / 2, totalH - 10);
+
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/jpeg', 0.93);
+    a.download = '사다리게임_결과.jpg';
+    a.click();
+  } catch(e) {
+    console.error(e);
+    alert('저장 중 오류가 발생했습니다: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i data-lucide="download"></i>';
+    lucide.createIcons();
+  }
+});
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+document.getElementById('btnBack4').addEventListener('click', () => showScreen('screen3'));
+document.getElementById('btnRestart').addEventListener('click', () => {
+  playerCount=5; playerNames=[]; playerPrizes=[]; ladderData=null; revealedPaths={}; animating=false;
+  document.getElementById('playerCount').textContent='5';
+  showScreen('screen1');
+});
+</script>
+</body>
+</html>
